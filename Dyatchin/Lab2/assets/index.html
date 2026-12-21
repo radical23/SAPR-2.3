@@ -1,0 +1,98 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>CoinGecko Crypto Explorer</title>
+    <link rel="stylesheet" href="/assets/style.css">
+</head>
+<body>
+    <header>
+        <h1>Crypto Explorer</h1>
+        <p>Данные предоставлены CoinGecko API</p>
+    </header>
+
+    <main>
+        <!-- Форма фильтров -->
+        <section class="filters">
+            <div class="filter-group">
+                <label for="vs_currency">Валюта котировки:</label>
+                <select id="vs_currency">
+                    <option value="usd">USD</option>
+                    <option value="eur">EUR</option>
+                    <option value="rub">RUB</option>
+                    <option value="gbp">GBP</option>
+                    <option value="jpy">JPY</option>
+                </select>
+            </div>
+
+            <div class="filter-group">
+                <label for="min_market_cap">Мин. капитализация:</label>
+                <input type="number" id="min_market_cap" value="0" min="0" step="1000000">
+            </div>
+
+            <div class="filter-group">
+                <label for="order">Сортировка:</label>
+                <select id="order">
+                    <option value="market_cap_desc">По капитализации ↓</option>
+                    <option value="market_cap_asc">По капитализации ↑</option>
+                    <option value="volume_desc">По объёму ↓</option>
+                    <option value="volume_asc">По объёму ↑</option>
+                </select>
+            </div>
+
+            <div class="filter-group">
+                <label for="per_page">На странице:</label>
+                <select id="per_page">
+                    <option value="10">10</option>
+                    <option value="25">25</option>
+                    <option value="50">50</option>
+                </select>
+            </div>
+
+            <button id="search-btn">🔍 Найти</button>
+        </section>
+
+        <!-- Сводка -->
+        <section id="summary" class="summary hidden">
+            <div class="summary-card">
+                <span class="summary-label">Найдено монет:</span>
+                <span id="total-count" class="summary-value">—</span>
+            </div>
+            <div class="summary-card">
+                <span class="summary-label">Самая дорогая:</span>
+                <span id="top-coin" class="summary-value">—</span>
+            </div>
+        </section>
+
+        
+        <section id="results" class="results hidden">
+            <table id="crypto-table">
+                <thead>
+                    <tr>
+                        <th>#</th>
+                        <th>Название</th>
+                        <th>Символ</th>
+                        <th>Цена</th>
+                        <th>Капитализация</th>
+                        <th>Объём 24ч</th>
+                        <th>Изм. 24ч</th>
+                    </tr>
+                </thead>
+                <tbody id="crypto-tbody"></tbody>
+            </table>
+
+            <div class="pagination">
+                <button id="prev-btn" disabled>← Назад</button>
+                <span id="page-info">Страница 1</span>
+                <button id="next-btn">Вперёд →</button>
+            </div>
+        </section>
+
+        <!-- Ошибка -->
+        <div id="error" class="error hidden"></div>
+    </main>
+
+    <script src="/assets/app.js"></script>
+</body>
+</html>

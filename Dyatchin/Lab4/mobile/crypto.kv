@@ -1,0 +1,189 @@
+#:import dp kivy.metrics.dp
+
+<CryptoCard>:
+    orientation: 'horizontal'
+    size_hint_y: None
+    height: dp(110)
+    padding: dp(10)
+    spacing: dp(10)
+    canvas.before:
+        Color:
+            rgba: 0.12, 0.12, 0.22, 1
+        RoundedRectangle:
+            pos: self.pos
+            size: self.size
+            radius: [dp(12)]
+
+    BoxLayout:
+        orientation: 'vertical'
+        size_hint_x: 0.25
+        Label:
+            text: root.rank_text
+            font_size: dp(14)
+            color: 0.6, 0.6, 0.8, 1
+            bold: True
+        Label:
+            text: root.symbol_text
+            font_size: dp(20)
+            color: 1, 0.82, 0, 1
+            bold: True
+
+    BoxLayout:
+        orientation: 'vertical'
+        size_hint_x: 0.5
+        Label:
+            text: root.name_text
+            font_size: dp(16)
+            color: 1, 1, 1, 1
+            bold: True
+            text_size: self.width, None
+            halign: 'left'
+            shorten: True
+            shorten_from: 'right'
+        Label:
+            text: root.cap_text
+            font_size: dp(13)
+            color: 0.7, 0.7, 0.8, 1
+            text_size: self.width, None
+            halign: 'left'
+
+    BoxLayout:
+        orientation: 'vertical'
+        size_hint_x: 0.25
+        Label:
+            text: root.price_text
+            font_size: dp(15)
+            color: 1, 1, 1, 1
+            bold: True
+            text_size: self.width, None
+            halign: 'right'
+        Label:
+            text: root.change_text
+            font_size: dp(14)
+            color: root.change_color
+            text_size: self.width, None
+            halign: 'right'
+
+
+<CryptoApp>:
+    BoxLayout:
+        orientation: 'vertical'
+        padding: dp(12)
+        spacing: dp(10)
+        canvas.before:
+            Color:
+                rgba: 0.06, 0.05, 0.16, 1
+            Rectangle:
+                pos: self.pos
+                size: self.size
+
+        # Заголовок
+        Label:
+            text: "Crypto Explorer"
+            font_size: dp(24)
+            color: 1, 0.82, 0, 1
+            bold: True
+            size_hint_y: None
+            height: dp(40)
+
+        # Панель фильтров
+        BoxLayout:
+            orientation: 'horizontal'
+            size_hint_y: None
+            height: dp(50)
+            spacing: dp(8)
+
+            Spinner:
+                id: currency_spinner
+                text: 'USD'
+                values: ('USD', 'EUR', 'RUB', 'GBP', 'JPY')
+                size_hint_x: 0.3
+                background_color: 0.2, 0.18, 0.4, 1
+
+            TextInput:
+                id: min_cap_input
+                text: '0'
+                input_filter: 'float'
+                hint_text: 'Мин. капитализация'
+                size_hint_x: 0.4
+                background_color: 0.15, 0.15, 0.28, 1
+                foreground_color: 1, 1, 1, 1
+                cursor_color: 1, 0.82, 0, 1
+
+            Button:
+                id: search_btn
+                text: 'Найти'
+                size_hint_x: 0.3
+                background_color: 0.97, 0.59, 0.12, 1
+                color: 0.1, 0.1, 0.15, 1
+                bold: True
+                on_release: root.load_crypto(1)
+
+        # Сводка
+        BoxLayout:
+            orientation: 'horizontal'
+            size_hint_y: None
+            height: dp(50)
+            spacing: dp(10)
+
+            Label:
+                id: total_label
+                text: 'Найдено: —'
+                font_size: dp(13)
+                color: 0.7, 0.7, 0.8, 1
+                text_size: self.width, None
+                halign: 'left'
+
+            Label:
+                id: top_label
+                text: 'Топ: —'
+                font_size: dp(13)
+                color: 1, 0.82, 0, 1
+                text_size: self.width, None
+                halign: 'right'
+                shorten: True
+                shorten_from: 'right'
+
+        # Список карточек
+        ScrollView:
+            do_scroll_x: False
+            RecycleView:
+                id: rv
+                viewclass: 'CryptoCard'
+                scroll_y: 0
+                bar_width: dp(4)
+                bar_color: 1, 0.82, 0, 1
+                RecycleBoxLayout:
+                    default_size: None, dp(110)
+                    default_size_hint: 1, None
+                    size_hint_y: None
+                    height: self.minimum_height
+                    orientation: 'vertical'
+                    spacing: dp(8)
+                    padding: dp(4)
+
+        # Пагинация
+        BoxLayout:
+            orientation: 'horizontal'
+            size_hint_y: None
+            height: dp(45)
+            spacing: dp(10)
+
+            Button:
+                id: prev_btn
+                text: '<- Назад'
+                disabled: True
+                background_color: 0.19, 0.17, 0.39, 1
+                on_release: root.load_crypto(root.current_page - 1)
+
+            Label:
+                id: page_label
+                text: 'Страница 1'
+                font_size: dp(13)
+                color: 0.7, 0.7, 0.8, 1
+
+            Button:
+                id: next_btn
+                text: 'Вперёд ->'
+                background_color: 0.19, 0.17, 0.39, 1
+                on_release: root.load_crypto(root.current_page + 1)
