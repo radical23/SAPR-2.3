@@ -3,9 +3,14 @@ from kivy.uix.boxlayout import BoxLayout
 from kivy.uix.recycleview import RecycleView
 from kivy.properties import StringProperty, ListProperty, NumericProperty
 from kivy.clock import Clock
-import requests
+import urllib.request
+import urllib.error
+import urllib.parse
+import json
 
-API_URL = "http://127.0.0.1:8000/api/crypto"
+# ---------- Конфигурация ----------
+LOCAL_API_URL = "http://127.0.0.1:8000/api/crypto"
+CLOUD_API_URL = "https://functions.yandexcloud.net/d4em1178lut2msnhso4e"
 TIMEOUT = 10
 
 
@@ -31,10 +36,8 @@ class CryptoApp(BoxLayout):
 
     def __init__(self, **kwargs):
         super().__init__(**kwargs)
-        # Первичная загрузка после отрисовки UI
         Clock.schedule_once(lambda dt: self.load_crypto(1), 0.5)
 
-    # Форматирование чисел 
     @staticmethod
     def format_number(num):
         if num is None:
@@ -59,7 +62,6 @@ class CryptoApp(BoxLayout):
             return f"${num:.4f}"
         return f"${num:,.2f}"
 
-    # Запрос к FastAPI-бэкенду
     def load_crypto(self, page=1):
         if page < 1:
             return
@@ -78,28 +80,53 @@ class CryptoApp(BoxLayout):
             "per_page": 10,
         }
 
+        # Сначала пробуем локальный сервер
+        result = self._try_request(LOCAL_API_URL, params)
+
+        # Если локальный недоступен — переключаемся на облако
+        if result is None:
+            result = self._try_request(CLOUD_API_URL, params)
+
+        if result is None:
+            self.show_error("Не удалось подключиться ни к локальному серверу, ни к облаку")
+            return
+
+        data, source = result
+        self.current_page = page
+        self.render(data, source)
+
+    def _try_request(self, url, params):
+        """Возвращает (data, source) при успехе, None при ошибке."""
         try:
-            resp = requests.get(API_URL, params=params, timeout=TIMEOUT)
-            data = resp.json()
+            query = urllib.parse.urlencode(params)
+            full_url = f"{url}?{query}"
+            req = urllib.request.Request(
+                full_url,
+                headers={"User-Agent": "Mozilla/5.0 (Kivy)"}
+            )
+            with urllib.request.urlopen(req, timeout=TIMEOUT) as resp:
+                if resp.status >= 500:
+                    return None
+                raw = resp.read().decode("utf-8")
+                data = json.loads(raw)
+                source = "local" if "127.0.0.1" in url or "localhost" in url else "cloud"
+                return (data, source)
+        except urllib.error.HTTPError as e:
+            # 5xx — пробуем следующий источник
+            if e.code >= 500:
+                return None
+            return None
+        except Exception:
+            return None
 
-            if resp.status_code != 200:
-                self.show_error(data.get("detail", f"Ошибка {resp.status_code}"))
-                return
-
-            self.current_page = page
-            self.render(data)
-        except requests.Timeout:
-            self.show_error("Сервер не ответил вовремя")
-        except requests.RequestException as e:
-            self.show_error(f"Ошибка подключения: {e}")
-
-    def render(self, data):
+    def render(self, data, source="local"):
         coins = data.get("coins", [])
         total = data.get("total_count", 0)
         top = data.get("top_coin")
 
-        # Сводка
-        self.ids.total_label.text = f"Найдено: {total}"
+        source_label = "🏠 локально" if source == "local" else "☁️ облако"
+        self.ids.total_label.text = f"Найдено: {total} ({source_label})"
+
         if top:
             self.ids.top_label.text = (
                 f"Топ: {top['name']} ({top['symbol']}) — "
@@ -108,7 +135,6 @@ class CryptoApp(BoxLayout):
         else:
             self.ids.top_label.text = "Топ: —"
 
-        # Карточки
         cards = []
         for c in coins:
             change = c.get("change_24h_percent")
@@ -132,7 +158,6 @@ class CryptoApp(BoxLayout):
 
         self.ids.rv.data = cards
 
-        # Пагинация
         per_page = 10
         if len(coins) < per_page:
             self.total_pages = self.current_page
@@ -149,14 +174,12 @@ class CryptoApp(BoxLayout):
         self.ids.rv.data = []
 
 
-
 class CryptoMobileApp(App):
     def build(self):
         self.title = "Crypto Explorer"
         return CryptoApp()
 
     def load_kv(self, filename=None):
-        # Подключаем KV-файл из той же папки
         import os
         kv_path = os.path.join(os.path.dirname(os.path.abspath(__file__)), "crypto.kv")
         with open(kv_path, "r", encoding="utf-8") as f:
