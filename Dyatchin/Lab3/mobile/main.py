@@ -1,3 +1,10 @@
+import os
+import certifi
+import ssl
+os.environ['SSL_CERT_FILE'] = certifi.where()
+os.environ['REQUESTS_CA_BUNDLE'] = certifi.where()
+
+
 from kivy.app import App
 from kivy.uix.boxlayout import BoxLayout
 from kivy.uix.recycleview import RecycleView
@@ -80,43 +87,38 @@ class CryptoApp(BoxLayout):
             "per_page": 10,
         }
 
-        # Сначала пробуем локальный сервер
-        result = self._try_request(LOCAL_API_URL, params)
-
-        # Если локальный недоступен — переключаемся на облако
+        errors = []
+        result = self._try_request(LOCAL_API_URL, params, errors)
         if result is None:
-            result = self._try_request(CLOUD_API_URL, params)
+            result = self._try_request(CLOUD_API_URL, params, errors)
 
         if result is None:
-            self.show_error("Не удалось подключиться ни к локальному серверу, ни к облаку")
+            self.ids.total_label.text = " | ".join(errors)
+            self.ids.top_label.text = ""
+            self.ids.rv.data = []
             return
 
         data, source = result
         self.current_page = page
         self.render(data, source)
 
-    def _try_request(self, url, params):
-        """Возвращает (data, source) при успехе, None при ошибке."""
+
+    def _try_request(self, url, params, errors):
         try:
             query = urllib.parse.urlencode(params)
             full_url = f"{url}?{query}"
-            req = urllib.request.Request(
-                full_url,
-                headers={"User-Agent": "Mozilla/5.0 (Kivy)"}
-            )
-            with urllib.request.urlopen(req, timeout=TIMEOUT) as resp:
-                if resp.status >= 500:
-                    return None
+            req = urllib.request.Request(full_url, headers={"User-Agent": "Mozilla/5.0 (Kivy)"})
+
+            # Явно создаём SSL-контекст с сертификатами certifi
+            ctx = ssl.create_default_context(cafile=certifi.where())
+
+            with urllib.request.urlopen(req, timeout=TIMEOUT, context=ctx) as resp:
                 raw = resp.read().decode("utf-8")
                 data = json.loads(raw)
                 source = "local" if "127.0.0.1" in url or "localhost" in url else "cloud"
                 return (data, source)
-        except urllib.error.HTTPError as e:
-            # 5xx — пробуем следующий источник
-            if e.code >= 500:
-                return None
-            return None
-        except Exception:
+        except Exception as e:
+            errors.append(f"{type(e).__name__}: {e}")
             return None
 
     def render(self, data, source="local"):
@@ -169,7 +171,7 @@ class CryptoApp(BoxLayout):
         self.ids.next_btn.disabled = self.current_page >= self.total_pages
 
     def show_error(self, message):
-        self.ids.total_label.text = f"⚠️ {message}"
+        self.ids.total_label.text = f"{message}"
         self.ids.top_label.text = ""
         self.ids.rv.data = []
 
